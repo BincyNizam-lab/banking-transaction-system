@@ -1,0 +1,10 @@
+
+target/
+.git/
+.idea/
+.mvn/
+mvnw
+mvnw.cmd
+*.md
+.env
+project-management/
