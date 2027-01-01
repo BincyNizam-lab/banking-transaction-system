@@ -1,5 +1,5 @@
 
-name: Banking Transaction System CI
+name: Banking Transaction System CI/CD
 
 on:
   push:
@@ -9,12 +9,15 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+  packages: write
+
 jobs:
   build:
     name: Build and Test
     runs-on: ubuntu-latest
 
-    # Start MySQL as a service container
     services:
       mysql:
         image: mysql:8.0.45
@@ -30,22 +33,41 @@ jobs:
           --health-retries=10
 
     steps:
-      # 1. Checkout source code
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      # 2. Configure Java 17
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: '17'
           distribution: 'temurin'
           cache: maven
 
-      # 3. Build and execute tests
       - name: Build and Test
         run: mvn clean verify
         env:
           SPRING_DATASOURCE_URL: jdbc:mysql://127.0.0.1:3306/banking_db
           SPRING_DATASOURCE_USERNAME: root
           SPRING_DATASOURCE_PASSWORD: root
+
+      - name: Set up Docker Buildx
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and Push Docker Image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/bincynizam-lab/banking-transaction-system:latest
+            ghcr.io/bincynizam-lab/banking-transaction-system:${{ github.sha }}
